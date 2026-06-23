@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>🧪 Haber‑Bosch Lab Simulator | Manual Setup & Quiz</title>
+  <style>
+    :root {
+      --bg: #0b0f16;
+      --panel: #111720;
+      --border: #1e2a3a;
+      --text: #d0d8e8;
+      --muted: #7f8da0;
+      --accent-n2: #4da6ff;
+      --accent-h2: #3ddc84;
+      --accent-nh3: #f0a030;
+      --danger: #e05555;
+      --warning: #e8a840;
+      --safe: #40c878;
+      --slider-track: #1a2435;
+      --card: #151c28;
+      --highlight: #1e2d44;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh; width: 100vw;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      user-select: none; -webkit-user-select: none;
+      touch-action: pan-x pan-y pinch-zoom; /* allow touch gestures on viewport */
+    }
+    #header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex; align-items: center; gap: 8px;
+      flex-wrap: wrap; z-index: 100;
+      justify-content: space-between;
+      flex-shrink: 0;
+      min-height: 44px;
+    }
+    #header h1 {
+      font-size: clamp(0.9em, 3vw, 1.2em);
+      font-weight: 700;
+      background: linear-gradient(135deg, #b0c8f0, #8ab4f0);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; white-space: nowrap;
+    }
+    .phase-indicator {
+      display: flex; gap: 4px; align-items: center;
+    }
+    .phase-dot {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #1a2435; border: 2px solid #2a3d55;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65em; font-weight: 700; color: #556;
+      transition: all 0.3s;
+    }
+    .phase-dot.active { background:#1a3550; border-color:#4a80c0; color:#fff; box-shadow:0 0 12px rgba(70,140,255,0.5); }
+    .phase-dot.done { background:#1a3d2a; border-color:#40c878; color:#40c878; }
+    .phase-line { width:16px; height:2px; background:#2a3d55; border-radius:1px; }
+    .phase-line.done { background:#40c878; }
+    .badge {
+      background: #1a2a3d; border:1px solid #2a3d55;
+      padding:3px 10px; border-radius:16px;
+      font-size:0.7em; color:#9ab8d8; white-space:nowrap;
+    }
+    .btn {
+      padding: 7px 12px; border-radius: 6px; border:1px solid var(--border);
+      cursor: pointer; font-size:0.75em; font-weight:600;
+      background: var(--card); color:var(--text);
+      display:flex; align-items:center; gap:4px;
+      transition: all 0.15s; white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .btn:hover { background:#1e2838; border-color:#3a5068; }
+    .btn.active { background:#1a3550; border-color:#4a80c0; box-shadow:0 0 12px rgba(70,140,255,0.5); }
+    .btn.sound { width:36px; height:36px; padding:0; justify-content:center; border-radius:50%; min-width:36px; }
+    .btn.primary { background:#1a3d5a; border-color:#4a80c0; color:#b0d0f0; }
+    .btn.success { background:#1a3d2a; border-color:#40c878; color:#40c878; }
+    .btn.warning { background:#3d2a1a; border-color:#e8a840; color:#e8a840; }
+    .btn.panel-toggle { display:none; } /* shown on mobile */
+
+    #main { display:flex; flex:1; overflow:hidden; position:relative; }
+    #viewport {
+      flex:1; min-width:0; position:relative;
+      background: radial-gradient(ellipse at center, #0f1622 0%, #080c14 100%);
+      cursor: grab; touch-action: none;
+    }
+    #viewport:active { cursor: grabbing; }
+    #viewport canvas { display:block; }
+    .view-label {
+      position:absolute; pointer-events:none; font-weight:700;
+      font-size:0.65em; letter-spacing:0.4px; padding:2px 8px;
+      border-radius:10px; background:rgba(0,0,0,0.8);
+      border:1px solid rgba(255,255,255,0.2); color:#fff;
+      transform:translate(-50%,-50%); white-space:nowrap;
+      z-index:10;
+    }
+    .label-n2 { border-color:var(--accent-n2); color:var(--accent-n2); }
+    .label-h2 { border-color:var(--accent-h2); color:var(--accent-h2); }
+    .label-nh3 { border-color:var(--accent-nh3); color:var(--accent-nh3); }
+    .label-reactor { border-color:#8899aa; color:#c0d0e0; }
+    #hint {
+      position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+      font-size:0.65em; color:#667788; background:rgba(0,0,0,0.6);
+      padding:3px 12px; border-radius:12px; pointer-events:none; z-index:10;
+    }
+    #setup-overlay {
+      position:absolute; inset:0; background:rgba(0,0,0,0.7);
+      z-index:50; display:flex; align-items:center; justify-content:center;
+      flex-direction:column; gap:10px; pointer-events:all;
+    }
+    #setup-overlay .setup-card {
+      background: #151c28; border:2px solid #2a3d55;
+      border-radius:14px; padding:16px 20px; max-width:420px; width:90%;
+      text-align:center; color:#d0d8e8;
+    }
+    #setup-overlay h3 { color:#f0c040; margin-bottom:8px; font-size:1em; }
+    .equip-list { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:8px 0; }
+    .equip-item {
+      background: var(--card); border:1px solid var(--border);
+      border-radius:20px; padding:6px 12px; font-size:0.75em;
+      display:flex; align-items:center; gap:6px; cursor:pointer;
+      transition: all 0.2s;
+    }
+    .equip-item.placed { background:#1a3d2a; border-color:#40c878; color:#40c878; pointer-events:none; }
+    .equip-item .check { display:none; }
+    .equip-item.placed .check { display:inline; color:#40c878; }
+    #btn-start-exp { display:none; }
+
+    #panel {
+      width: 430px; background: var(--panel); display:flex;
+      flex-direction: column; overflow-y:auto; overflow-x:hidden;
+      border-left:1px solid var(--border); flex-shrink:0;
+      scrollbar-width:thin; scrollbar-color:#1e2a3a #0b0f16;
+      transition: transform 0.3s ease;
+    }
+    #panel.hidden { transform: translateX(100%); }
+    .sec {
+      padding:10px 12px; border-bottom:1px solid var(--border);
+    }
+    .sec h3 {
+      font-size:0.75em; text-transform:uppercase; letter-spacing:0.8px;
+      color:var(--muted); margin-bottom:8px; display:flex; gap:6px; align-items:center;
+    }
+    .dot { width:7px; height:7px; border-radius:50%; display:inline-block; }
+    .dot-n2 { background:var(--accent-n2); box-shadow:0 0 6px var(--accent-n2); }
+    .dot-h2 { background:var(--accent-h2); box-shadow:0 0 6px var(--accent-h2); }
+    .dot-nh3 { background:var(--accent-nh3); box-shadow:0 0 6px var(--accent-nh3); }
+    .slider-row { margin-bottom:8px; }
+    .slider-row label { display:flex; justify-content:space-between; font-size:0.73em; color:#bcc8d8; }
+    .slider-row label span { background:#1a2232; padding:2px 8px; border-radius:10px; font-weight:700; color:#e0e8f0; }
+    input[type=range] {
+      width:100%; height:5px; border-radius:3px; background:var(--slider-track);
+      -webkit-appearance:none; appearance:none; outline:none; cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      width:20px; height:20px; border-radius:50%; background:#e0e8f0;
+      border:2px solid #4a80c0; box-shadow:0 0 10px rgba(70,140,255,0.5);
+      cursor:pointer; -webkit-appearance:none;
+    }
+    select {
+      width:100%; padding:8px 10px; border-radius:6px; background:#1a2232;
+      color:#e0e8f0; border:1px solid var(--border); font-size:0.78em;
+      cursor:pointer; outline:none;
+    }
+    .output-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .ocard {
+      background:var(--card); border-radius:8px; padding:8px;
+      text-align:center; border:1px solid var(--border);
+    }
+    .ocard .val { font-size:1.2em; font-weight:700; }
+    .ocard .lbl { font-size:0.6em; color:var(--muted); text-transform:uppercase; margin-top:2px; }
+    .yield .val { color:#f0c040; } .cost .val { color:#e08060; }
+    .safety .val { color:#60d090; } .env .val { color:#70b8e0; }
+    #graph-canvas {
+      width:100%; height:150px; border-radius:8px; background:var(--card);
+      border:1px solid var(--border); display:block;
+    }
+    table { width:100%; font-size:0.65em; border-collapse:collapse; margin-top:6px; }
+    th, td { padding:3px 5px; text-align:center; border-bottom:1px solid #1a2535; }
+    th { color:var(--muted); font-weight:600; }
+    td { color:#c0ccd8; }
+    #reflection {
+      font-size:0.7em; color:#8899b4; line-height:1.5;
+      background:var(--card); border-radius:8px; padding:8px;
+      border:1px solid var(--border); min-height:36px;
+    }
+    .lim-badge { padding:2px 8px; border-radius:10px; font-size:0.65em; font-weight:700; }
+    .badge-n2 { background:#1a2a3d; color:var(--accent-n2); }
+    .badge-h2 { background:#1a2d1a; color:var(--accent-h2); }
+    .badge-balanced { background:#1a2d1a; color:#60e080; }
+
+    /* QUIZ */
+    #quiz-overlay {
+      display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9);
+      z-index:999; align-items:center; justify-content:center;
+    }
+    #quiz-overlay.show { display:flex; }
+    #quiz-panel {
+      background:#151c28; border:2px solid #2a3d55; border-radius:14px;
+      padding:18px; max-width:620px; width:94%; max-height:85vh; overflow-y:auto;
+      color:#d0d8e8;
+    }
+    .quiz-q {
+      background:var(--card); border-radius:8px; padding:10px; margin-bottom:8px;
+      border:1px solid var(--border);
+    }
+    .quiz-q p { font-weight:700; margin-bottom:6px; font-size:0.85em; }
+    .quiz-q label { display:block; padding:6px 8px; margin:2px 0; border-radius:4px; cursor:pointer; font-size:0.78em; }
+    .quiz-q label:hover { background:#1e2d44; }
+    .quiz-q input[type="radio"] { margin-right:6px; accent-color:#4a80c0; }
+    #quiz-result { text-align:center; font-weight:700; font-size:1em; margin-top:12px; padding:8px; border-radius:6px; display:none; }
+    #quiz-result.pass { background:#1a3d2a; color:#40c878; display:block; }
+    #quiz-result.fail { background:#3d1a1a; color:#e05555; display:block; }
+
+    @media (max-width: 860px) {
+      #main { flex-direction:column; }
+      #viewport { height:50vh; min-height:280px; }
+      #panel {
+        width:100%; max-height:45vh; border-left:none; border-top:1px solid var(--border);
+        position:absolute; bottom:0; left:0; right:0; z-index:40;
+        background: var(--panel); transform: translateY(0);
+        transition: transform 0.3s ease;
+      }
+      #panel.hidden { transform: translateY(100%); }
+      .btn.panel-toggle {
+        display:flex; position:absolute; top:10px; right:10px; z-index:60;
+        background:var(--card); border:1px solid var(--border);
+        border-radius:8px; padding:6px 10px; font-size:0.8em;
+      }
+      #setup-overlay .setup-card { max-width:95%; }
+    }
+  </style>
+</head>
+<body>
+<div id="header">
+  <h1>🧪 Haber‑Bosch Lab</h1>
+  <div class="phase-indicator">
+    <span class="phase-dot active" id="dot-1">1</span><span class="phase-line" id="line-1"></span>
+    <span class="phase-dot" id="dot-2">2</span><span class="phase-line" id="line-2"></span>
+    <span class="phase-dot" id="dot-3">3</span>
+  </div>
+  <span class="badge">N₂+3H₂⇌2NH₃</span>
+  <button class="btn sound active" id="btn-sound" title="Sound">🔊</button>
+  <button class="btn" id="btn-help" title="Help">📖</button>
+</div>
+
+<div id="main">
+  <div id="viewport">
+    <div class="view-label label-reactor" id="label-reactor">⚗️ Reactor</div>
+    <div class="view-label label-n2" id="label-n2">N₂ Tank</div>
+    <div class="view-label label-h2" id="label-h2">H₂ Tank</div>
+    <div class="view-label label-nh3" id="label-nh3">NH₃ Flask</div>
+    <div id="hint">🖱️ Drag/scroll · 📱 Pinch/pan</div>
+    <button class="btn panel-toggle" id="btn-panel-toggle">☰ Panel</button>
+    <!-- Setup overlay -->
+    <div id="setup-overlay">
+      <div class="setup-card">
+        <h3>🔬 Phase 1: Manual Lab Setup</h3>
+        <p style="font-size:0.8em; margin-bottom:8px;">Place each piece of equipment on the lab bench by tapping it.</p>
+        <div class="equip-list" id="equip-list">
+          <span class="equip-item" data-equip="reactor">🫙 Reactor <span class="check">✓</span></span>
+          <span class="equip-item" data-equip="n2">💨 N₂ Cylinder <span class="check">✓</span></span>
+          <span class="equip-item" data-equip="h2">💨 H₂ Cylinder <span class="check">✓</span></span>
+          <span class="equip-item" data-equip="burner">🔥 Bunsen Burner <span class="check">✓</span></span>
+          <span class="equip-item" data-equip="gauge">📏 Pressure Gauge <span class="check">✓</span></span>
+          <span class="equip-item" data-equip="flask">🧪 Collection Flask <span class="check">✓</span></span>
+        </div>
+        <button class="btn success" id="btn-start-exp" style="margin-top:8px;">▶️ Start Experiment</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div class="sec" id="panel-setup-msg" style="text-align:center; color:#e8a840; font-weight:700;">
+      ⚠️ Place all equipment first!<br>Tap each item above.
+    </div>
+    <div class="sec" id="panel-controls" style="display:none;">
+      <h3><span class="dot dot-n2"></span> N₂ Input</h3>
+      <div class="slider-row"><label>Volume <span id="val-n2">250 L</span></label><input type="range" id="slider-n2" min="50" max="600" value="250" step="5"></div>
+      <h3><span class="dot dot-h2"></span> H₂ Input</h3>
+      <div class="slider-row"><label>Volume <span id="val-h2">750 L</span></label><input type="range" id="slider-h2" min="50" max="1800" value="750" step="5"></div>
+      <div style="font-size:0.7em; color:var(--muted);" id="ratio-indicator">✅ 3.0 : 1</div>
+    </div>
+    <div class="sec" id="panel-conditions" style="display:none;">
+      <h3>🌡️ Temperature</h3>
+      <div class="slider-row"><label>Bunsen <span id="val-temp">400 °C</span></label><input type="range" id="slider-temp" min="200" max="600" value="400" step="5"></div>
+      <h3>📊 Pressure</h3>
+      <div class="slider-row"><label>Reactor <span id="val-pres">200 atm</span></label><input type="range" id="slider-pres" min="50" max="400" value="200" step="5"></div>
+      <h3>🧪 Catalyst</h3>
+      <select id="catalyst-select">
+        <option value="iron">Iron (Fe)</option>
+        <option value="ruthenium">Ruthenium (Ru)</option>
+        <option value="osmium">Osmium (Os)</option>
+        <option value="cobalt-moly">Co‑Mo</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="sec" id="panel-outputs" style="display:none;">
+      <h3>📈 Outputs</h3>
+      <div class="output-grid">
+        <div class="ocard yield"><div class="val" id="out-yield">20.8%</div><div class="lbl">Yield</div></div>
+        <div class="ocard cost"><div class="val" id="out-cost">$385/t</div><div class="lbl">Cost</div></div>
+        <div class="ocard safety"><div class="val" id="out-safety">72%</div><div class="lbl">Safety</div></div>
+        <div class="ocard env"><div class="val" id="out-env">1.8 t</div><div class="lbl">CO₂/t</div></div>
+      </div>
+      <div style="margin-top:6px;font-size:0.7em;">Limiting: <span id="limiting-indicator" class="lim-badge">—</span></div>
+    </div>
+    <div class="sec" id="panel-actions" style="display:none; display:flex; gap:6px; flex-wrap:wrap;">
+      <button class="btn record" id="btn-record">📝 Record</button>
+      <button class="btn download" id="btn-download">📥 Excel</button>
+      <button class="btn" id="btn-reset">🔄 Reset</button>
+      <button class="btn warning" id="btn-goto-quiz" style="margin-left:auto;">📝 Quiz →</button>
+    </div>
+    <div class="sec" id="panel-graph" style="display:none;">
+      <h3>📊 Graph</h3>
+      <canvas id="graph-canvas"></canvas>
+    </div>
+    <div class="sec" id="panel-history" style="display:none;">
+      <h3>📋 History</h3>
+      <div style="max-height:100px; overflow-y:auto;">
+        <table id="history-table"><thead><tr><th>#</th><th>N₂</th><th>H₂</th><th>T</th><th>P</th><th>Cat</th><th>Y%</th><th>$</th><th>S%</th><th>CO₂</th></tr></thead><tbody id="history-tbody"><tr><td colspan="10">No records</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="sec" id="panel-reflection" style="display:none;">
+      <h3>💡 Reflection</h3>
+      <div id="reflection">Complete setup to begin.</div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz-overlay">
+  <div id="quiz-panel">
+    <h2>📝 Knowledge Check</h2>
+    <p style="text-align:center;color:var(--muted);margin-bottom:10px;">5/5 required to pass.</p>
+    <form id="quiz-form">
+      <div class="quiz-q"><p>1. Balanced equation?</p><label><input type="radio" name="q1" value="a"> N₂+H₂→NH₃</label><label><input type="radio" name="q1" value="b"> N₂+3H₂⇌2NH₃</label><label><input type="radio" name="q1" value="c"> 2N₂+3H₂⇌2NH₃</label></div>
+      <div class="quiz-q"><p>2. Increasing pressure?</p><label><input type="radio" name="q2" value="a"> Decrease yield</label><label><input type="radio" name="q2" value="b"> No effect</label><label><input type="radio" name="q2" value="c"> Increase yield (fewer moles)</label></div>
+      <div class="quiz-q"><p>3. Catalyst role?</p><label><input type="radio" name="q3" value="a"> Increase yield</label><label><input type="radio" name="q3" value="b"> Lower activation energy</label><label><input type="radio" name="q3" value="c"> Consume H₂</label></div>
+      <div class="quiz-q"><p>4. Ideal H₂:N₂ ratio?</p><label><input type="radio" name="q4" value="a"> 1:1</label><label><input type="radio" name="q4" value="b"> 2:1</label><label><input type="radio" name="q4" value="c"> 3:1</label></div>
+      <div class="quiz-q"><p>5. Why moderate temperature?</p><label><input type="radio" name="q5" value="a"> Catalyst melts</label><label><input type="radio" name="q5" value="b"> Balance rate & yield</label><label><input type="radio" name="q5" value="c"> Only above 400°C</label></div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:12px;">
+        <button type="submit" class="btn primary">✅ Submit</button>
+        <button type="button" class="btn" id="btn-back-sim">🔙 Back</button>
+      </div>
+    </form>
+    <div id="quiz-result"></div>
+  </div>
+</div>
+
+<!-- HELP -->
+<div id="help-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:#151c28;border:1px solid #2a3d55;border-radius:14px;padding:20px;max-width:500px;width:90%;color:#d0d8e8;">
+    <h2>📖 How to Use</h2>
+    <p style="font-size:0.8em;line-height:1.5;">1. <b>Setup:</b> Tap each equipment item to place it on the bench.<br>2. <b>Experiment:</b> Adjust sliders, observe 3D reaction, record runs.<br>3. <b>Quiz:</b> Score 5/5 to complete the lesson.</p>
+    <button class="btn" onclick="document.getElementById('help-modal').style.display='none'" style="width:100%;margin-top:10px;">✅ Close</button>
+  </div>
+</div>
+
+<script type="importmap">
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// DOM
+const viewport = document.getElementById('viewport');
+const setupOverlay = document.getElementById('setup-overlay');
+const equipItems = document.querySelectorAll('.equip-item');
+const btnStartExp = document.getElementById('btn-start-exp');
+const btnPanelToggle = document.getElementById('btn-panel-toggle');
+const panel = document.getElementById('panel');
+const quizOverlay = document.getElementById('quiz-overlay');
+const quizForm = document.getElementById('quiz-form');
+const quizResult = document.getElementById('quiz-result');
+const btnBackSim = document.getElementById('btn-back-sim');
+const btnGotoQuiz = document.getElementById('btn-goto-quiz');
+const btnSound = document.getElementById('btn-sound');
+const btnHelp = document.getElementById('btn-help');
+const helpModal = document.getElementById('help-modal');
+const sliderN2 = document.getElementById('slider-n2');
+const sliderH2 = document.getElementById('slider-h2');
+const sliderTemp = document.getElementById('slider-temp');
+const sliderPres = document.getElementById('slider-pres');
+const catalystSelect = document.getElementById('catalyst-select');
+const btnRecord = document.getElementById('btn-record');
+const btnDownload = document.getElementById('btn-download');
+const btnReset = document.getElementById('btn-reset');
+const graphCanvas = document.getElementById('graph-canvas');
+const ctxGraph = graphCanvas.getContext('2d');
+const historyTbody = document.getElementById('history-tbody');
+const reflectionDiv = document.getElementById('reflection');
+
+// State
+let phase = 1; // 1=setup, 2=experiment, 3=quiz
+let placedEquipment = new Set();
+let equipmentReady = false;
+let params = { vN2:250, vH2:750, temp:400, pressure:200, catalyst:'iron' };
+let results = null;
+let history = [];
+let soundOn = true;
+let audioCtx=null, audioGain=null, audioOsc=null, soundInit=false;
+
+// Phase UI
+function updatePhaseUI() {
+  const dot1=document.getElementById('dot-1'), dot2=document.getElementById('dot-2'), dot3=document.getElementById('dot-3');
+  const line1=document.getElementById('line-1'), line2=document.getElementById('line-2');
+  dot1.className='phase-dot'+(phase===1?' active':(phase>1?' done':''));
+  dot2.className='phase-dot'+(phase===2?' active':(phase>2?' done':''));
+  dot3.className='phase-dot'+(phase===3?' active':(phase>3?' done':''));
+  line1.className='phase-line'+(phase>1?' done':'');
+  line2.className='phase-line'+(phase>2?' done':'');
+  
+  const setupMsg = document.getElementById('panel-setup-msg');
+  const ctrls = document.getElementById('panel-controls');
+  const conds = document.getElementById('panel-conditions');
+  const outs = document.getElementById('panel-outputs');
+  const acts = document.getElementById('panel-actions');
+  const grph = document.getElementById('panel-graph');
+  const hist = document.getElementById('panel-history');
+  const refl = document.getElementById('panel-reflection');
+  
+  if(phase===1){
+    setupOverlay.style.display='flex';
+    quizOverlay.classList.remove('show');
+    setupMsg.style.display='block';
+    ctrls.style.display='none'; conds.style.display='none'; outs.style.display='none'; acts.style.display='none'; grph.style.display='none'; hist.style.display='none'; refl.style.display='none';
+  } else if(phase===2){
+    setupOverlay.style.display='none';
+    quizOverlay.classList.remove('show');
+    setupMsg.style.display='none';
+    ctrls.style.display='block'; conds.style.display='block'; outs.style.display='block'; acts.style.display='flex'; grph.style.display='block'; hist.style.display='block'; refl.style.display='block';
+    updateUI();
+    drawGraph();
+  } else if(phase===3){
+    setupOverlay.style.display='none';
+    quizOverlay.classList.add('show');
+    setupMsg.style.display='none';
+    ctrls.style.display='none'; conds.style.display='none'; outs.style.display='none'; acts.style.display='none'; grph.style.display='none'; hist.style.display='none'; refl.style.display='none';
+    quizResult.style.display='none';
+    quizForm.reset();
+  }
+}
+
+// Manual equipment placement
+equipItems.forEach(item => {
+  item.addEventListener('click', () => {
+    if(phase!==1) return;
+    const equip = item.dataset.equip;
+    if(!placedEquipment.has(equip)){
+      placedEquipment.add(equip);
+      item.classList.add('placed');
+      showEquipmentPiece(equip);
+      if(placedEquipment.size === equipItems.length){
+        equipmentReady = true;
+        btnStartExp.style.display = 'inline-block';
+      }
+    }
+  });
+});
+
+btnStartExp.addEventListener('click', () => {
+  if(equipmentReady){
+    phase=2;
+    updatePhaseUI();
+    equipmentGroup.visible = true;
+    Object.values(particleGroups).forEach(g=>g.visible=true);
+    rebuildParticles();
+    updateUI();
+  }
+});
+
+// Panel toggle for mobile
+btnPanelToggle.addEventListener('click', ()=>{
+  panel.classList.toggle('hidden');
+  btnPanelToggle.textContent = panel.classList.contains('hidden') ? '☰ Show Panel' : '☰ Panel';
+});
+
+// Quiz
+btnGotoQuiz.addEventListener('click', ()=>{
+  if(history.length===0) { alert('Record at least one experiment first.'); return; }
+  phase=3; updatePhaseUI();
+});
+btnBackSim.addEventListener('click', (e)=>{
+  e.preventDefault();
+  phase=2; updatePhaseUI();
+});
+const correct = {q1:'b', q2:'c', q3:'b', q4:'c', q5:'b'};
+quizForm.addEventListener('submit', (e)=>{
+  e.preventDefault();
+  let score=0;
+  for(let q in correct){ if(quizForm.querySelector(`input[name="${q}"]:checked`)?.value === correct[q]) score++; }
+  quizResult.style.display='block';
+  if(score===5){
+    quizResult.className='pass'; quizResult.textContent='🎉 Congratulations! You passed with 5/5! Excellent work!';
+    document.getElementById('dot-3').classList.add('done');
+  } else {
+    quizResult.className='fail'; quizResult.textContent=`❌ ${score}/5. You need 5/5 to pass. Go back to the simulation and study more.`;
+  }
+});
+
+// Three.js
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x080c14, 0.0003);
+const camera = new THREE.PerspectiveCamera(48, 2, 0.5, 50);
+camera.position.set(4, 3.5, 7);
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewport.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0,0.8,0);
+controls.enableDamping=true; controls.dampingFactor=0.1;
+controls.minDistance=3; controls.maxDistance=12;
+controls.update();
+
+// Lights
+scene.add(new THREE.AmbientLight(0x3a4a60, 1.8));
+const sun = new THREE.DirectionalLight(0xffeedd, 3.5);
+sun.position.set(5,10,3); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.near=0.5; sun.shadow.camera.far=30;
+scene.add(sun);
+
+// Laboratory environment
+// Floor tiles
+const floorGeo = new THREE.PlaneGeometry(8,8);
+const floorMat = new THREE.MeshStandardMaterial({color:0x2a2a2a, roughness:0.7});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2; floor.position.y = -1.8; floor.receiveShadow=true; scene.add(floor);
+// Tile lines
+const gridHelper = new THREE.GridHelper(8,16,0x555555,0x333333);
+gridHelper.position.y = -1.79; scene.add(gridHelper);
+// Walls
+const wallMat = new THREE.MeshStandardMaterial({color:0x3a3a4a, roughness:0.9});
+const backWall = new THREE.Mesh(new THREE.PlaneGeometry(8,4), wallMat);
+backWall.position.set(0,0.2,-3.5); backWall.receiveShadow=true; scene.add(backWall);
+const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(4,4), wallMat);
+leftWall.position.set(-4,0.2,-1.5); leftWall.rotation.y=Math.PI/2; leftWall.receiveShadow=true; scene.add(leftWall);
+const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(4,4), wallMat);
+rightWall.position.set(4,0.2,-1.5); rightWall.rotation.y=-Math.PI/2; rightWall.receiveShadow=true; scene.add(rightWall);
+// Fume hood
+const hoodGeo = new THREE.BoxGeometry(1.5,1.8,0.8);
+const hoodMat = new THREE.MeshStandardMaterial({color:0x6a5a4a, roughness:0.5});
+const hood = new THREE.Mesh(hoodGeo, hoodMat);
+hood.position.set(0,0.1,-2.8); hood.castShadow=true; hood.receiveShadow=true; scene.add(hood);
+const hoodGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.5), new THREE.MeshPhysicalMaterial({color:0xaaccff,roughness:0.1,transparent:true,opacity:0.4}));
+hoodGlass.position.set(0,0.1,-2.39); scene.add(hoodGlass);
+
+// Lab bench (already exists but better)
+const benchGeo = new THREE.BoxGeometry(4.5,0.15,1.8);
+const benchMat = new THREE.MeshStandardMaterial({color:0x8B7355, roughness:0.6});
+const bench = new THREE.Mesh(benchGeo, benchMat);
+bench.position.set(0,-0.7,0.1); bench.castShadow=true; bench.receiveShadow=true; scene.add(bench);
+// bench legs
+for(let lx of [-2,2]){ for(let lz of [-0.6,0.6]){
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.3), new THREE.MeshStandardMaterial({color:0x5a4a3a}));
+  leg.position.set(lx,-1.4,0.1+lz); leg.castShadow=true; scene.add(leg);
+}}
+
+// Equipment group (initially hidden pieces)
+const equipmentGroup = new THREE.Group();
+equipmentGroup.visible = false;
+scene.add(equipmentGroup);
+
+function createReactor(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.33,1.4,40,1,true), new THREE.MeshPhysicalMaterial({color:0xc8d8f0,roughness:0.15,transparent:true,opacity:0.6,emissive:0x112233,emissiveIntensity:0.3}));
+  body.position.y=0.25; g.add(body);
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.08,40), new THREE.MeshStandardMaterial({color:0x667788,metalness:0.8})));
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.08,40), new THREE.MeshStandardMaterial({color:0x667788,metalness:0.8})).position.set(0,1.35,0));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38,0.03,16,40), new THREE.MeshStandardMaterial({color:0xff4400,emissive:0xff3300,emissiveIntensity:0}));
+  ring.position.y=0.7; ring.name='glowRing'; g.add(ring);
+  g.position.set(0,0.15,0.1); g.name='reactor';
+  return g;
+}
+function createCylinder(color, emissive, pos){
+  const g = new THREE.Group();
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.2,0.9), new THREE.MeshStandardMaterial({color,roughness:0.3,metalness:0.6,emissive,emissiveIntensity:0.4}));
+  cyl.position.y=0.45; g.add(cyl);
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(0.22,0.03,8,24), new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:0.8})).position.set(0,0.65,0));
+  g.position.copy(pos); return g;
+}
+function createBunsen(){
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.15,0.25), new THREE.MeshStandardMaterial({color:0x555555,metalness:0.7})));
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.05,0.4), new THREE.MeshStandardMaterial({color:0x444444})).position.set(0,0.25,0));
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.07), new THREE.MeshStandardMaterial({color:0xff6630,emissive:0xff4400,emissiveIntensity:1.5}));
+  flame.position.set(0,0.5,0); flame.name='flame'; flame.scale.setScalar(0.5); g.add(flame);
+  g.position.set(0,-0.35,-0.7); return g;
+}
+function createFlask(){
+  const g = new THREE.Group();
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.22), new THREE.MeshPhysicalMaterial({color:0xdd8820,roughness:0.2,transparent:true,opacity:0.7,emissive:0x221100,emissiveIntensity:0.5}));
+  g.add(s); g.position.set(0,-1.0,1.4); g.name='nh3Flask'; return g;
+}
+function createGauge(){
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.04), new THREE.MeshStandardMaterial({color:0xdddddd,metalness:0.7})).position.set(0.4,0.5,0));
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(0.07), new THREE.MeshStandardMaterial({color:0xfffff0})).position.set(0.42,0.5,0));
+  g.position.set(0,0,0); return g;
+}
+
+const reactorObj = createReactor(); equipmentGroup.add(reactorObj);
+const n2Cyl = createCylinder(0x3388cc,0x112233, new THREE.Vector3(-1.6,-0.45,0.1)); equipmentGroup.add(n2Cyl);
+const h2Cyl = createCylinder(0x33aa55,0x112211, new THREE.Vector3(1.6,-0.45,0.1)); equipmentGroup.add(h2Cyl);
+const bunsenObj = createBunsen(); equipmentGroup.add(bunsenObj);
+const gaugeObj = createGauge(); equipmentGroup.add(gaugeObj);
+const flaskObj = createFlask(); equipmentGroup.add(flaskObj);
+
+// Tubes
+function tube(pts,r=0.04){
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve,30,r,10,false), new THREE.MeshStandardMaterial({color:0x889999,roughness:0.35}));
+  mesh.castShadow=true; return mesh;
+}
+equipmentGroup.add(tube([new THREE.Vector3(-1.6,0.4,0.1),new THREE.Vector3(-1.0,0.8,0.1),new THREE.Vector3(-0.2,1.1,0.1)]));
+equipmentGroup.add(tube([new THREE.Vector3(1.6,0.4,0.1),new THREE.Vector3(1.0,0.8,0.1),new THREE.Vector3(0.2,1.1,0.1)]));
+equipmentGroup.add(tube([new THREE.Vector3(0,-0.5,0.1),new THREE.Vector3(0,-0.8,0.7),new THREE.Vector3(0,-1.0,1.15)],0.05));
+
+function showEquipmentPiece(equip){
+  const map = {
+    reactor: reactorObj, n2: n2Cyl, h2: h2Cyl, burner: bunsenObj, gauge: gaugeObj, flask: flaskObj
+  };
+  if(map[equip]) map[equip].visible = true;
+  equipmentGroup.visible = true; // show placed ones
+}
+
+// Particles
+const particleGroups = {n2:new THREE.Group(), h2:new THREE.Group(), nh3:new THREE.Group(), reactor:new THREE.Group()};
+Object.values(particleGroups).forEach(g=>{g.visible=false; scene.add(g);});
+const particles = {n2:[],h2:[],nh3:[],reactor:[]};
+const pGeo = new THREE.SphereGeometry(0.04,5,5);
+const matN2p = new THREE.MeshStandardMaterial({color:0x4da6ff,emissive:0x3388dd,emissiveIntensity:1});
+const matH2p = new THREE.MeshStandardMaterial({color:0x3ddc84,emissive:0x22aa44,emissiveIntensity:1});
+const matNH3p = new THREE.MeshStandardMaterial({color:0xf0a030,emissive:0xcc7700,emissiveIntensity:1});
+const pathN2 = new THREE.CatmullRomCurve3([new THREE.Vector3(-1.6,0.35,0.1),new THREE.Vector3(-1.0,0.75,0.1),new THREE.Vector3(-0.15,1.05,0.1)]);
+const pathH2 = new THREE.CatmullRomCurve3([new THREE.Vector3(1.6,0.35,0.1),new THREE.Vector3(1.0,0.75,0.1),new THREE.Vector3(0.15,1.05,0.1)]);
+const pathNH3 = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-0.5,0.1),new THREE.Vector3(0,-0.8,0.7),new THREE.Vector3(0,-1.0,1.15)]);
+
+function rebuildParticles(){
+  ['n2','h2','nh3','reactor'].forEach(k=>{while(particleGroups[k].children.length)particleGroups[k].remove(particleGroups[k].children[0]); particles[k]=[];});
+  for(let i=0;i<Math.max(3,Math.floor(params.vN2/20));i++){let m=new THREE.Mesh(pGeo,matN2p); m.userData={prog:Math.random(),spd:0.1+Math.random()*0.25,path:pathN2}; particleGroups.n2.add(m); particles.n2.push(m);}
+  for(let i=0;i<Math.max(3,Math.floor(params.vH2/20));i++){let m=new THREE.Mesh(pGeo,matH2p); m.userData={prog:Math.random(),spd:0.1+Math.random()*0.25,path:pathH2}; particleGroups.h2.add(m); particles.h2.push(m);}
+  for(let i=0;i<15;i++){let m=new THREE.Mesh(pGeo,matNH3p); m.userData={prog:Math.random(),spd:0.08+Math.random()*0.2,path:pathNH3}; particleGroups.nh3.add(m); particles.nh3.push(m);}
+  for(let i=0;i<35;i++){let mats=[matN2p,matH2p,matNH3p]; let m=new THREE.Mesh(pGeo,mats[i%3]); m.userData={angle:Math.random()*Math.PI*2,rad:0.08+Math.random()*0.25,yOff:(Math.random()-0.5)*1.2,spd:0.06+Math.random()*0.15}; particleGroups.reactor.add(m); particles.reactor.push(m);}
+}
+
+function updateParticles(dt){
+  if(phase<2) return;
+  const d=Math.min(dt,0.1); const pf=1+params.pressure/300;
+  particles.n2.forEach(p=>{p.userData.prog+=p.userData.spd*d*pf; if(p.userData.prog>1)p.userData.prog-=1; p.position.copy(p.userData.path.getPointAt(Math.min(p.userData.prog,0.999)));});
+  particles.h2.forEach(p=>{p.userData.prog+=p.userData.spd*d*pf; if(p.userData.prog>1)p.userData.prog-=1; p.position.copy(p.userData.path.getPointAt(Math.min(p.userData.prog,0.999)));});
+  const yf=results?results.yield/100:0.2;
+  particles.nh3.forEach(p=>{p.userData.prog+=p.userData.spd*d*yf*2.5; if(p.userData.prog>1)p.userData.prog-=1; p.position.copy(p.userData.path.getPointAt(Math.min(p.userData.prog,0.999)));});
+  particles.reactor.forEach(p=>{p.userData.angle+=p.userData.spd*d*3; p.userData.yOff+=Math.sin(p.userData.angle*3)*0.02*d*10; if(Math.abs(p.userData.yOff)>0.6)p.userData.yOff*=-0.9; p.position.set(Math.cos(p.userData.angle)*p.userData.rad,0.25+p.userData.yOff,Math.sin(p.userData.angle)*p.userData.rad);});
+}
+
+// Chemistry
+const catDB = {
+  iron:{act:1.0,Ea:1.0,costF:1.0,Tlow:380,Thigh:520,name:'Iron'},
+  ruthenium:{act:1.9,Ea:0.7,costF:3.2,Tlow:320,Thigh:440,name:'Ruthenium'},
+  osmium:{act:2.6,Ea:0.5,costF:7.5,Tlow:280,Thigh:400,name:'Osmium'},
+  'cobalt-moly':{act:1.3,Ea:0.85,costF:1.7,Tlow:340,Thigh:480,name:'Co-Mo'},
+  none:{act:0.05,Ea:3.0,costF:0.1,Tlow:500,Thigh:650,name:'None'}
+};
+function compute(){
+  const {vN2,vH2,temp,pressure,catalyst}=params;
+  const cat=catDB[catalyst];
+  const ratio=vH2/vN2; const ideal=3;
+  const ratioPen=Math.max(0.25,1-Math.abs(ratio-ideal)/ideal*0.8);
+  const maxN2=vN2*2, maxH2=vH2*(2/3);
+  const lim = maxN2<=maxH2?'N₂':'H₂';
+  const thMax = Math.min(maxN2,maxH2);
+  const Tk=temp+273.15;
+  const logK=6.5-(2800/Tk)-0.9*Math.log(Tk/673);
+  const Kp=Math.pow(10,logK);
+  const pf=Math.pow(pressure/100,0.45);
+  const eqFrac = (Kp*pf)/(1+Kp*pf);
+  const tempEq=Math.exp(-(temp-200)/420);
+  const Topt=(cat.Tlow+cat.Thigh)/2, Trange=(cat.Thigh-cat.Tlow)/2+50;
+  const catEff=Math.exp(-Math.pow((temp-Topt)/Trange,2)*1.6*cat.Ea);
+  const rateFactor=cat.act*catEff*(1+Math.log(pressure/50)*0.2);
+  const base=eqFrac*tempEq*ratioPen;
+  const effRate=Math.min(1,rateFactor*0.7+0.3);
+  const yieldVal=base*effRate;
+  const nh3=thMax*yieldVal;
+  const raw=(vN2*0.14+vH2*0.32)*(1+Math.max(0,ratio-ideal)*0.4);
+  const energy=(temp/100)*10+(pressure/10)*7.5;
+  const catAmort=cat.costF*38;
+  const cost=Math.round((raw+energy+catAmort)/(nh3/100+0.5)*3.3);
+  const pRisk=Math.pow(pressure/400,2)*42;
+  const tRisk=Math.pow((temp-200)/400,1.4)*32;
+  const safe=Math.max(5,Math.min(99,100-pRisk-tRisk+(cat.act>0.5?18:4)));
+  const co2=Math.round(((temp/450)*(pressure/200)*2.3+(ratio>3?1.3:1)*1.2)*10)/10;
+  return {
+    yield:Math.round(yieldVal*1000)/10, nh3Prod:Math.round(nh3), costPerTon:cost,
+    safetyIndex:Math.round(safe), co2PerTon:co2, limitingReagent:lim,
+    ratio:Math.round(ratio*100)/100, isBalanced:Math.abs(ratio-ideal)<0.12,
+    catName:cat.name, eqFraction:Math.round(eqFrac*1000)/10, rateFactor:Math.round(rateFactor*100)/100
+  };
+}
+
+function updateUI(){
+  if(phase<2) return;
+  results=compute();
+  document.getElementById('val-n2').textContent=params.vN2+' L';
+  document.getElementById('val-h2').textContent=params.vH2+' L';
+  document.getElementById('val-temp').textContent=params.temp+' °C';
+  document.getElementById('val-pres').textContent=params.pressure+' atm';
+  const ratioEl=document.getElementById('ratio-indicator');
+  if(results.isBalanced)ratioEl.innerHTML='✅ Balanced '+results.ratio+':1';
+  else ratioEl.innerHTML=(results.ratio<2.7?'⚠️ H₂ low ':'⚠️ H₂ high ')+results.ratio+':1';
+  document.getElementById('out-yield').textContent=results.yield+'%';
+  document.getElementById('out-cost').textContent='$'+results.costPerTon+'/t';
+  document.getElementById('out-safety').textContent=results.safetyIndex+'%';
+  document.getElementById('out-env').textContent=results.co2PerTon+' t';
+  const limEl=document.getElementById('limiting-indicator');
+  limEl.textContent=results.limitingReagent;
+  limEl.className='lim-badge '+(results.limitingReagent==='N₂'?'badge-n2':'badge-h2');
+  if(results.isBalanced && Math.abs(results.ratio-3)<0.08){limEl.textContent='Optimal'; limEl.className='lim-badge badge-balanced';}
+  // 3D updates
+  const glow=reactorObj.getObjectByName('glowRing');
+  if(glow) glow.material.emissiveIntensity=((params.temp-200)/400)*2.2;
+  const flame=bunsenObj.getObjectByName('flame');
+  if(flame) flame.scale.setScalar(0.3+((params.temp-200)/400)*2.2);
+  const flask=equipmentGroup.getObjectByName('nh3Flask');
+  if(flask) flask.scale.setScalar(0.6+(results.yield/100)*1.0);
+  updateReflection();
+  drawGraph();
+}
+function updateReflection(){
+  if(!results) return;
+  let t='';
+  if(results.yield>30)t+='🌟 High yield. ';
+  else if(results.yield>15)t+='👍 Moderate. ';
+  else t+='🔍 Low yield. ';
+  if(!results.isBalanced)t+='⚠️ Ratio off. ';
+  if(params.temp>500)t+='🌡️ High T. ';
+  if(params.pressure>300)t+='📊 High P. ';
+  if(params.catalyst==='none'&&results.yield<5)t+='💡 No catalyst. ';
+  reflectionDiv.textContent=t||'✅ Good.';
+}
+function drawGraph(){
+  const w=graphCanvas.width=graphCanvas.parentElement.clientWidth-20, h=graphCanvas.height=150;
+  ctxGraph.clearRect(0,0,w,h);
+  const data=history.slice(-6);
+  const pad={top:14,bottom:22,left:34,right:8}, pw=w-pad.left-pad.right, ph=h-pad.top-pad.bottom;
+  const total=data.length+(results?1:0);
+  if(!total) return;
+  const bw=pw/total/4, barW=bw*0.8;
+  const metrics=[{key:'yield',color:'#f0c040',max:100},{key:'costPerTon',color:'#e08060',max:600},{key:'safetyIndex',color:'#60d090',max:100},{key:'co2PerTon',color:'#70b8e0',max:5,scale:0.5}];
+  data.forEach((e,i)=>{
+    const x0=pad.left+i*(pw/total);
+    metrics.forEach((m,mi)=>{let v=e[m.key]; if(m.scale)v/=m.scale; const bh=Math.min(ph,(v/m.max)*ph); ctxGraph.fillStyle=m.color; ctxGraph.fillRect(x0+mi*barW,pad.top+ph-bh,barW-2,bh);});
+  });
+  if(results && phase>=2){
+    const x0=pad.left+data.length*(pw/total);
+    metrics.forEach((m,mi)=>{let v=results[m.key]; if(m.scale)v/=m.scale; const bh=Math.min(ph,(v/m.max)*ph); ctxGraph.fillStyle=m.color+'99'; ctxGraph.fillRect(x0+mi*barW,pad.top+ph-bh,barW-2,bh); ctxGraph.strokeStyle='#fff'; ctxGraph.strokeRect(x0+mi*barW,pad.top+ph-bh,barW-2,bh);});
+    ctxGraph.fillStyle='#fff'; ctxGraph.font='bold 7px Inter'; ctxGraph.fillText('LIVE',x0+barW*2,pad.top+ph+12);
+  }
+}
+function record(){
+  if(phase<2) return;
+  history.push({...params,...results,catName:results.catName,timestamp:new Date().toLocaleString()});
+  updateHistoryTable(); drawGraph();
+}
+function updateHistoryTable(){
+  if(!history.length){historyTbody.innerHTML='<tr><td colspan="10">No records</td></tr>'; return;}
+  historyTbody.innerHTML=history.slice(-20).map((e,i)=>`<tr><td>${history.length-20+i+1}</td><td>${e.vN2}</td><td>${e.vH2}</td><td>${e.temp}</td><td>${e.pressure}</td><td>${e.catName}</td><td style="color:#f0c040">${e.yield}%</td><td>$${e.costPerTon}</td><td>${e.safetyIndex}%</td><td>${e.co2PerTon}</td></tr>`).join('');
+}
+function downloadExcel(){
+  if(!history.length){alert('No data.'); return;}
+  const rows=[['#','N2','H2','T','P','Cat','Yield%','NH3','Cost','Safety','CO2','Limiting','Ratio']];
+  history.forEach((e,i)=>rows.push([i+1,e.vN2,e.vH2,e.temp,e.pressure,e.catName,e.yield,e.nh3Prod,e.costPerTon,e.safetyIndex,e.co2PerTon,e.limitingReagent,e.ratio]));
+  const csv='\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='haber_data.csv'; a.click();
+}
+
+// Sound
+function initSound(){if(soundInit)return; audioCtx=new AudioContext(); audioGain=audioCtx.createGain(); audioGain.gain.value=0.04; audioGain.connect(audioCtx.destination); audioOsc=audioCtx.createOscillator(); audioOsc.type='sawtooth'; audioOsc.frequency.value=55; const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=200; audioOsc.connect(f); f.connect(audioGain); audioOsc.start(); soundInit=true;}
+function updateSound(){if(!soundOn||!audioCtx)return; const f=45+(params.pressure/400)*28+(params.temp-200)/400*22; audioOsc.frequency.setTargetAtTime(f,audioCtx.currentTime,0.2); audioGain.gain.setTargetAtTime(0.04+(params.pressure/400)*0.03,audioCtx.currentTime,0.2);}
+function toggleSound(){soundOn=!soundOn; btnSound.textContent=soundOn?'🔊':'🔇'; btnSound.classList.toggle('active',soundOn); if(soundOn){if(!soundInit)initSound(); updateSound();}else{if(audioGain)audioGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.1);}}
+
+// Events
+sliderN2.addEventListener('input',()=>{params.vN2=+sliderN2.value; updateUI(); updateSound();});
+sliderH2.addEventListener('input',()=>{params.vH2=+sliderH2.value; updateUI(); updateSound();});
+sliderTemp.addEventListener('input',()=>{params.temp=+sliderTemp.value; updateUI(); updateSound();});
+sliderPres.addEventListener('input',()=>{params.pressure=+sliderPres.value; updateUI(); updateSound();});
+catalystSelect.addEventListener('change',()=>{params.catalyst=catalystSelect.value; updateUI(); updateSound();});
+btnRecord.addEventListener('click',record);
+btnDownload.addEventListener('click',downloadExcel);
+btnReset.addEventListener('click',()=>{
+  sliderN2.value=250;sliderH2.value=750;sliderTemp.value=400;sliderPres.value=200;catalystSelect.value='iron';
+  params={vN2:250,vH2:750,temp:400,pressure:200,catalyst:'iron'};
+  history=[]; updateHistoryTable(); drawGraph(); updateUI();
+});
+btnSound.addEventListener('click',toggleSound);
+btnHelp.addEventListener('click',()=>helpModal.style.display='flex');
+helpModal.addEventListener('click',e=>{if(e.target===helpModal)helpModal.style.display='none';});
+document.body.addEventListener('click',()=>{if(soundOn&&!soundInit){initSound();updateSound();}},{once:true});
+window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='r'){e.preventDefault();record();}});
+
+// Resize
+window.addEventListener('resize',()=>{
+  camera.aspect=viewport.clientWidth/Math.max(viewport.clientHeight,1);
+  camera.updateProjectionMatrix();
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+  if(phase>=2) drawGraph();
+});
+
+// Animation
+let lastT=0;
+function animate(t){
+  requestAnimationFrame(animate);
+  const dt=(t-lastT)/1000; lastT=t;
+  controls.update();
+  updateParticles(dt);
+  if(soundOn&&soundInit&&phase>=2) updateSound();
+  // update labels
+  if(equipmentGroup.visible){
+    [
+      {el:document.getElementById('label-reactor'),pos:new THREE.Vector3(0,1.4,0.1)},
+      {el:document.getElementById('label-n2'),pos:new THREE.Vector3(-1.6,0.7,0.1)},
+      {el:document.getElementById('label-h2'),pos:new THREE.Vector3(1.6,0.7,0.1)},
+      {el:document.getElementById('label-nh3'),pos:new THREE.Vector3(0,-1.0,1.7)},
+    ].forEach(l=>{
+      const v=l.pos.clone().project(camera);
+      const x=(v.x*0.5+0.5)*viewport.clientWidth;
+      const y=(-v.y*0.5+0.5)*viewport.clientHeight;
+      l.el.style.left=x+'px'; l.el.style.top=y+'px';
+      l.el.style.opacity=v.z<1?'1':'0';
+    });
+  }
+  renderer.render(scene,camera);
+}
+
+// Init
+updatePhaseUI();
+rebuildParticles();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
