@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Haber-Bosch Simulation — Quiz</title>
+  <style>
+    /* Minimal styles for modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); display:flex;
+      align-items:center; justify-content:center; z-index:1000;
+    }
+    .modal {
+      background:#fff; padding:24px; border-radius:10px; max-width:520px; text-align:center;
+      box-shadow:0 8px 30px rgba(0,0,0,0.3);
+    }
+    .modal img { max-width:150px; display:block; margin:12px auto; }
+    .btn { background:#1976d2;color:white;padding:8px 14px;border:none;border-radius:6px;cursor:pointer; }
+    .btn-link { background:none;border:none;color:#1976d2;cursor:pointer;text-decoration:underline; }
+  </style>
+</head>
+<body>
+  <!-- Put your quiz markup here. For demo we add a pass button -->
+  <h1>Quiz — Ammonia Synthesis</h1>
+  <label>Your name: <input id="learnerName" placeholder="Enter your name" /></label>
+  <div>
+    <button id="demoPass" class="btn">Simulate Passing a Quiz</button>
+  </div>
+
+  <!-- Final congratulations modal (hidden by default) -->
+  <div id="finalModal" style="display:none" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2>Congratulations!</h2>
+      <p id="finalMessage">You've upgraded your brain and won the Grand Prize!</p>
+      <img id="brainImg" src="assets/images/upgraded-brain.png" alt="Upgraded Brain" />
+      <img id="prizeImg" src="assets/images/grand-prize.png" alt="Grand Prize" />
+      <div style="margin-top:14px">
+        <button id="viewCertificateBtn" class="btn">View / Download Certificate</button>
+        <button id="notesBtn" class="btn-link">Open Student Notes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio elements (preload) -->
+  <audio id="passSound" src="assets/audio/pass-sound.mp3" preload="auto"></audio>
+  <audio id="allPassedSound" src="assets/audio/all-pass-celebration.mp3" preload="auto"></audio>
+
+  <script>
+    // Configuration
+    const TOTAL_QUIZZES = 3; // Total quizzes (set to 3 by default)
+    const STORAGE_KEY_PREFIX = 'hb_quiz_'; // localStorage prefix
+
+    // Helper: mark quiz passed
+    function handleQuizPassed(quizId) {
+      const learnerName = (document.getElementById('learnerName') || {}).value || 'Learner';
+      // store passed flag
+      localStorage.setItem(STORAGE_KEY_PREFIX + 'passed_' + quizId, '1');
+
+      // play pass sound
+      const passSound = document.getElementById('passSound');
+      try { passSound.currentTime = 0; passSound.play(); } catch (e) { /* user gesture required in some browsers */ }
+
+      // show a small toast (you can implement a nicer toast)
+      alert('Quiz passed! Great job.');
+
+      // check if all quizzes passed
+      let passedCount = 0;
+      for (let i = 1; i <= TOTAL_QUIZZES; i++) {
+        if (localStorage.getItem(STORAGE_KEY_PREFIX + 'passed_' + i) === '1') passedCount++;
+      }
+
+      if (passedCount >= TOTAL_QUIZZES) {
+        // record certificate data (we use name + date) and show final modal
+        const certMeta = {
+          name: learnerName,
+          date: new Date().toLocaleDateString(),
+          quizzes: TOTAL_QUIZZES
+        };
+        // Save meta so certificate page can recreate certificate if needed
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'certificate_meta', JSON.stringify(certMeta));
+        showFinalModal(certMeta);
+      }
+    }
+
+    // Show final congratulations modal
+    function showFinalModal(meta) {
+      const modal = document.getElementById('finalModal');
+      document.getElementById('finalMessage').textContent = `Well done, ${meta.name}! You've upgraded your brain and earned the Grand Prize!`;
+      modal.style.display = 'flex';
+      // play celebration
+      const allSound = document.getElementById('allPassedSound');
+      try { allSound.currentTime = 0; allSound.play(); } catch (e) {}
+    }
+
+    // Button wiring
+    document.addEventListener('DOMContentLoaded', () => {
+      // demo pass button (replace this by calling handleQuizPassed(quizId) from your quiz logic)
+      document.getElementById('demoPass').addEventListener('click', () => {
+        // For demo we cycle through quiz ids 1..TOTAL_QUIZZES
+        let nextId = parseInt(localStorage.getItem(STORAGE_KEY_PREFIX + 'next_demo') || '1', 10);
+        handleQuizPassed(nextId);
+        nextId++;
+        if (nextId > TOTAL_QUIZZES) nextId = 1;
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'next_demo', String(nextId));
+      });
+
+      document.getElementById('viewCertificateBtn').addEventListener('click', () => {
+        window.location.href = 'certificate.html';
+      });
+      document.getElementById('notesBtn').addEventListener('click', () => {
+        window.location.href = 'notes.html';
+      });
+    });
+  </script>
+</body>
+</html>
